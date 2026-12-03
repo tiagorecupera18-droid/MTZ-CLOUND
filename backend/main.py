@@ -1,104 +1,77 @@
 
-from sqlalchemy import (
-    Column, Integer, String, Text, Boolean,
-    ForeignKey, DateTime, Numeric, JSON,
-    UniqueConstraint
+import os
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from database import Base, engine
+import models
+
+from routes.auth import router as auth_router
+from routes.store import router as store_router
+
+
+# Inicialização da API
+app = FastAPI(
+    title="MTZX CLOUD",
+    description="Plataforma oficial MTZX CLOUD",
+    version="1.0.0"
 )
-from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
-
-from database import Base
 
 
-class User(Base):
-    __tablename__ = "users"
+# Configuração CORS
+origins = os.getenv("FRONTEND_ORIGINS", "*").split(",")
 
-    id = Column(Integer, primary_key=True)
-    name = Column(String(100), nullable=False)
-    email = Column(String(255), unique=True, index=True, nullable=False)
-    password_hash = Column(String(255), nullable=False)
-    is_active = Column(Boolean, default=True)
-    is_superadmin = Column(Boolean, default=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    memberships = relationship("Membership", back_populates="user")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in origins],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 
 
-class Organization(Base):
-    __tablename__ = "organizations"
-
-    id = Column(Integer, primary_key=True)
-    name = Column(String(120), nullable=False)
-    plan = Column(String(30), default="free")
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    memberships = relationship(
-        "Membership", back_populates="organization"
-    )
+# Registro das rotas
+app.include_router(auth_router)
+app.include_router(store_router)
 
 
-class Membership(Base):
-    __tablename__ = "memberships"
-
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    organization_id = Column(
-        Integer, ForeignKey("organizations.id"), nullable=False
-    )
-    role = Column(String(30), default="owner")
-
-    __table_args__ = (
-        UniqueConstraint(
-            "user_id", "organization_id",
-            name="uq_user_organization"
-        ),
-    )
-
-    user = relationship("User", back_populates="memberships")
-    organization = relationship(
-        "Organization", back_populates="memberships"
-    )
+# Criação das tabelas do banco
+@app.on_event("startup")
+def startup():
+    Base.metadata.create_all(bind=engine)
 
 
-class BotProduct(Base):
-    __tablename__ = "bot_products"
-
-    id = Column(Integer, primary_key=True)
-    name = Column(String(100), nullable=False)
-    slug = Column(String(120), unique=True, nullable=False, index=True)
-    description = Column(Text, nullable=False)
-    price = Column(Numeric(10, 2), nullable=False)
-    billing_period = Column(String(20), default="monthly")
-    features = Column(JSON, nullable=False, default=list)
-    image_url = Column(String(500))
-    active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# Página inicial
+@app.get("/")
+def home():
+    return {
+        "name": "MTZX CLOUD",
+        "status": "online",
+        "message": "API funcionando corretamente",
+        "version": "1.0.0"
+    }
 
 
-class BotOrder(Base):
-    __tablename__ = "bot_orders"
-
-    id = Column(Integer, primary_key=True)
-    organization_id = Column(
-        Integer, ForeignKey("organizations.id"), nullable=False
-    )
-    product_id = Column(
-        Integer, ForeignKey("bot_products.id"), nullable=False
-    )
-    status = Column(String(30), default="pending")
-    price_at_purchase = Column(Numeric(10, 2), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# Verificação de funcionamento
+@app.get("/health")
+def health():
+    return {
+        "status": "online",
+        "service": "MTZX CLOUD",
+        "api": True
+    }
 
 
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-
-    id = Column(Integer, primary_key=True)
-    organization_id = Column(
-        Integer, ForeignKey("organizations.id"), nullable=False
-    )
-    plan = Column(String(30), nullable=False)
-    status = Column(String(30), default="pending")
-    price = Column(Numeric(10, 2), nullable=False)
-    started_at = Column(DateTime(timezone=True))
-    expires_at = Column(DateTime(timezone=True))
+# Informações da plataforma
+@app.get("/api/info")
+def api_info():
+    return {
+        "platform": "MTZX CLOUD",
+        "version": "1.0.0",
+        "modules": [
+            "Autenticação",
+            "BOT STORE",
+            "Banco de dados"
+        ]
+    }
